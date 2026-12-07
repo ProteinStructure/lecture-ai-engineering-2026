@@ -2,25 +2,80 @@
 
 ## 演習
 
-<!-- アカウント ID・メールアドレス・トークン・パスワード・画面の URL は書かないでください。`aws sts get-caller-identity` の `Arn` にはメールアドレスが含まれるので貼りません。plan は、problem.md の STEP 3 の手順 5 のコマンド（`terraform show -no-color day7.tfplan | sed ...`）の結果から貼ります。終わらなかった STEP は、空欄のままでかまいません。 -->
-
 - STEP 3 の plan の最後の行：
-- STEP 3 の plan のうち、`aws_lambda_function.chat` のブロック（`# aws_lambda_function.chat will be created` の行から、対応する `}` まで）：
+  `Plan: 36 to add, 0 to change, 0 to destroy.`
+
+- STEP 3 の plan のうち、`aws_lambda_function.chat` のブロック：
 
 ```text
+  # aws_lambda_function.chat will be created
+  + resource "aws_lambda_function" "chat" {
+      + architectures                  = (known after apply)
+      + arn                            = (known after apply)
+      + code_sha256                    = (known after apply)
+      + filename                       = "./.build/chat_lambda.zip"
+      + function_name                  = "simplechat-chat"
+      + handler                        = "index.lambda_handler"
+      + id                             = (known after apply)
+      + invoke_arn                     = (known after apply)
+      + last_modified                  = (known after apply)
+      + memory_size                    = 128
+      + package_type                   = "Zip"
+      + publish                        = false
+      + qualified_arn                  = (known after apply)
+      + qualified_invoke_arn           = (known after apply)
+      + region                         = "us-east-1"
+      + reserved_concurrent_executions = -1
+      + response_streaming_invoke_arn  = (known after apply)
+      + role                           = (known after apply)
+      + runtime                        = "python3.14"
+      + signing_job_arn                = (known after apply)
+      + signing_profile_version_arn    = (known after apply)
+      + skip_destroy                   = false
+      + source_code_hash               = "97za2F2JQ5p2DkQFhVZZKgsRebHPG5rElraaqnXIPoM="
+      + source_code_size               = (known after apply)
+      + tags_all                       = {
+          + "Environment" = "Dev"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "simplechat"
+        }
+      + timeout                        = 30
+      + version                        = (known after apply)
 
+      + environment {
+          + variables = {
+              + "MODEL_ID"                = "us.amazon.nova-lite-v1:0"
+              + "SHARED_BEDROCK_ROLE_ARN" = "arn:aws:iam::<ACCOUNT_ID>:role/simplechat-shared-bedrock"
+            }
+        }
+
+      + ephemeral_storage (known after apply)
+      + logging_config (known after apply)
+      + tracing_config (known after apply)
+    }
 ```
 
 - STEP 4 の apply の最後の行：
+  `Apply complete! Resources: 36 added, 0 changed, 0 destroyed.`
+
 - STEP 4 の `cloudfront_distribution_id`：
-- STEP 5 のログイン前の API の結果（`curl` の 1 行目）：
-- STEP 5 の Lambda のログ（STEP 5 の手順 7 のコマンドで表示された行）：
+  `E2FSDQHV1XBIN4`
+
+- STEP 5 のログイン前の API の結果（`curl` の1行目）：
+  `HTTP/2 401`
+
+- STEP 5 の Lambda のログ：
 
 ```text
-
+2026-12-07T02:00:43.394000+00:00 2026/12/07/[$LATEST]eac2327bab874b3bb576a9354add6d6c Using model: us.amazon.nova-lite-v1:0
+2026-12-07T02:00:45.253000+00:00 2026/12/07/[$LATEST]eac2327bab874b3bb576a9354add6d6c Bedrock response: {"output": {"message": {"content": [{"text": "タンパク質の立体構造解析は、タンパク質の三次元構造を決定するための技術です。タンパク質の機能は、その三次元構造に大きく依存しているため、立体構造解析はタンパク質の機能を理解する上で非常に重要です。\n\nタンパク質の立体構造解析を行う方法として、X線結晶解析、核磁気共鳴（NMR）分光法、クライオ電子顕微鏡（Cryo-EM）などがあります。\n\nX線結晶解析は、タンパク質の結晶を作り、X線を当てて回折パターンを分析することで、タンパク質の原子レベルの三次元構造を解明します。NMR分光法は、タンパク質を溶液中に置き、核磁気共鳴を利用してタンパク質の三次元構造を決定します。クライオ電子顕微鏡は、極低温下でタンパク質の電子顕微鏡像を撮影し、三次元構造を再構成します。\n\nこれらの技術は、タンパク質の構造生物学研究において重要な役割を果たしており、薬物の設計や疾患のメカニズムの解明などに活用されています。"}], "role": "assistant"}}, "stopReason": "end_turn", "usage": {"inputTokens": 16, "outputTokens": 284, "totalTokens": 300, "cacheReadInputTokenCount": 0, "cacheWriteInputTokenCount": 0}}
+2026-12-07T02:00:45.274000+00:00 2026/12/07/[$LATEST]eac2327bab874b3bb576a9354add6d6c REPORT RequestId: b2b01d96-ec37-4005-b60c-4525156f63c1        Duration: 3673.51 ms    Billed Duration: 4008 ms        Memory Size: 128 MB     Max Memory Used: 90 MB      Init Duration: 334.35 ms
 ```
 
 - 気づき・疑問：
+
+Cognitoによる認証を経由してチャットアプリにログインし、Amazon Bedrockから回答を取得できることを確認した。また、認証情報を付けずにAPIを呼び出すとHTTP 401が返り、未認証のリクエストが拒否されることを確認した。CloudWatch Logsでは、使用モデルや入出力トークン数、Lambdaの実行時間を確認できた。
+
 
 ## 宿題
 
