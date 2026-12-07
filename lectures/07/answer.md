@@ -79,13 +79,108 @@ Cognitoによる認証を経由してチャットアプリにログインし、A
 
 ## 宿題
 
-<!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
+- どこまで進んだか：基礎
 
-- どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
 - やったこと：
-- 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
+  Terraformを用いてAmazon Bedrockを利用するチャットアプリをAWSにデプロイした。Cognitoによる認証、CloudFront経由での画面表示、Bedrockによる回答生成、未認証APIアクセスの拒否、CloudWatch Logsによる実行状況の確認を行った。また、Terraform state listを用いて構成リソースを確認した。
+
+- 基礎の記録：
+
+  **1. 動作**
+
+  - 実行日：2026年12月7日
+  - ログ上の実行時刻：11:00:43～11:00:45（日本時間）
+  - 使用モデル：us.amazon.nova-lite-v1:0
+  - 入力トークン数：16
+  - 出力トークン数：284
+  - 合計トークン数：300
+  - Lambda実行時間：3673.51 ms
+  - 課金対象実行時間：4008 ms
+  - 最大メモリ使用量：90 MB（割り当て128 MB）
+
+  CloudWatch Logsで、使用モデル、Bedrockの応答、入出力トークン数、Lambdaの実行時間を確認した。
+
+  **2. 公開範囲**
+
+  - 画面：Amazon CloudFront経由で配信される。画面自体は公開URLからアクセスできるが、チャットを利用するには認証が必要。
+  - 利用者：terraform.tfvarsのallowed_emailsに指定したメールアドレスの利用者に限定される。
+  - API：Amazon API Gatewayが入口となり、Cognitoの認証を通過したリクエストのみチャット処理を利用できる。
+  - サインアップ：利用者自身による新規登録はできず、管理者が登録したユーザーのみログインできる。
+  - 未認証アクセス：認証情報を付けずにAPIを呼び出したところ、HTTP/2 401が返り、アクセスが拒否された。
+  - 画面のURLは課題の指示に従い記載しない。
+
+  **3. 構成**
+
+  - 画面の配信（CDN）：Amazon CloudFront
+    - aws_cloudfront_distribution.website
+    - aws_cloudfront_origin_access_control.website
+  - 画面ファイルの保存：Amazon S3
+    - aws_s3_bucket.website
+    - aws_s3_object.config_js
+    - aws_s3_object.frontend
+    - aws_s3_object.index_html
+    - aws_s3_bucket_policy.website
+    - aws_s3_bucket_public_access_block.website
+  - 利用者の認証：Amazon Cognito
+    - aws_cognito_user_pool.chatbot
+    - aws_cognito_user_pool_client.chatbot
+    - aws_cognito_user.allowed[0]
+  - APIの入口：Amazon API Gateway
+    - aws_api_gateway_rest_api.chatbot
+    - aws_api_gateway_authorizer.cognito
+    - aws_api_gateway_resource.chat
+    - aws_api_gateway_method.chat_post
+    - aws_api_gateway_integration.chat_post
+    - aws_api_gateway_deployment.chatbot
+    - aws_api_gateway_stage.prod
+  - アプリの処理：AWS Lambda
+    - aws_lambda_function.chat
+    - aws_iam_role.chat_lambda
+    - aws_lambda_permission.api_gateway
+  - 回答の生成：Amazon Bedrock（Amazon Nova Lite）
+    - LambdaからBedrockを呼び出す構成。
+    - MODEL_ID環境変数でモデルを指定し、aws_iam_role_policy.chat_lambda_bedrockで呼び出し権限を設定している。
+    - Bedrock自体はTerraform state上の作成リソースではなく、Lambdaから利用するマネージドサービスである。
+  - ログ：Amazon CloudWatch Logs
+    - aws_cloudwatch_log_group.chat_lambda
+  - Terraform state：Amazon S3
+    - setup-state-bucket.shで作成した別のS3バケットに保存している。
+
+  **4. 月額試算**
+
+  利用者100人、1人あたり1日10回、月20日利用すると仮定する。
+
+  月間質問数：
+  100人 × 10回 × 20日 = 20,000回
+
+  1回あたりのトークン数は、CloudWatch Logsで確認した実測値を使用する。
+  - 入力：16トークン
+  - 出力：284トークン
+
+  使用モデル：us.amazon.nova-lite-v1:0
+  リージョン：us-east-1
+  Standardオンデマンド料金：
+  - 入力：100万トークンあたり $0.06
+  - 出力：100万トークンあたり $0.24
+
+  入力料金：
+  20,000 × 16 ÷ 1,000,000 × 0.06 = $0.0192
+
+  出力料金：
+  20,000 × 284 ÷ 1,000,000 × 0.24 = $1.3632
+
+  推論料金の月額：
+  $0.0192 + $1.3632 = $1.3824（約$1.38）
+
+  この試算は、1回の質問あたりのトークン数が毎回同じと仮定した推論料金のみの概算である。会話履歴が長くなると入力トークン数も増加する。また、Lambda、API Gateway、CloudFront、S3、CloudWatch Logsなどの料金は含まない。無料利用枠を差し引く前の金額として計算した。
+
 - AI ツールを使った箇所と、自分で確かめた範囲：
+
+  ChatGPTを利用して、課題の手順確認、AWS・Terraformのコマンドの意味の理解、エラーや実行結果の確認、answer.mdの記録内容の整理を行った。実際のAWSログイン、Terraformの初期化・plan・apply、ブラウザでのログインとチャット動作確認、未認証APIアクセスの確認、CloudWatch Logsの取得、terraform state listの実行は自分で行い、結果を確認した。
+
 - 気づき・疑問：
+
+  AWS上にアプリをデプロイすることで、ローカル環境だけでなく公開URLから利用できることを確認した。また、Cognitoによる認証とAPI Gatewayの認証機能を組み合わせることで、未認証のアクセスを制限できることが分かった。CloudWatch Logsを利用すると、LLMの使用状況だけでなくLambdaの実行時間やメモリ使用量も確認できることが分かった。さらに、モデルのトークン単価と実測トークン数から、利用量に応じた推論料金を試算できた。
 
 ### 実装 の記録
 
